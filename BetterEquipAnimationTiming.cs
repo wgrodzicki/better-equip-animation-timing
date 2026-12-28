@@ -16,8 +16,11 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
     public const string PluginName = "Better Equip Animation Timing";
     public const string PluginVersion = "1.0";
 
-    private static Vector3 _mainHandDefaultLocalScale;
-    private static Vector3 _offHandDefaultLocalScale;
+    private const float _HideWeaponTimePoint = 0.5f;
+    private const float _ShowWeaponTimePoint = 0.5f;
+
+    // private static Vector3 _mainHandDefaultLocalScale = Vector3.one;
+    // private static Vector3 _offHandDefaultLocalScale = Vector3.one;
 
     internal static ManualLogSource Log { get; private set; }
 
@@ -37,10 +40,175 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
         _harmony?.UnpatchSelf();
     }
 
+    private static void RescaleWeapon(CharacterHandBase weapon, Vector3 scale)
+    {
+        if (weapon == null)
+        {
+            return;
+        }
+
+        if (weapon.transform.localScale == scale)
+        {
+            return;
+        }
+
+        weapon.transform.localScale = scale;
+    }
+
+    #region Equip
+
+    [HarmonyPatch(typeof(HeroAnimatorState), nameof(HeroAnimatorState.Enter))]
+    internal class HeroAnimatorStateEnterPatch
+    {
+        private static void Postfix(object __instance)
+        {
+            if (__instance is not HeroAnimatorState heroAnimatorState)
+            {
+                return;
+            }
+
+            Log.LogInfo(
+                $"[{nameof(BetterSheathingAnimations)}]"
+                + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                + $" {nameof(heroAnimatorState.StateToEnter)}: {heroAnimatorState.StateToEnter}");
+
+            if (heroAnimatorState.StateToEnter != HeroStateType.EquipWeapon
+                && heroAnimatorState.StateToEnter != HeroStateType.EquipWeaponAlternate)
+            {
+                return;
+            }
+
+            CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
+            CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
+
+            if (mainHandWeapon != null)
+            {
+                // Log.LogInfo(
+                //     $"[{nameof(BetterSheathingAnimations)}]"
+                //     + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                //     + $" Setting {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} default to {mainHandWeapon.transform.localScale}");
+
+                // _mainHandDefaultLocalScale = mainHandWeapon.transform.localScale;
+                RescaleWeapon(mainHandWeapon, Vector3.zero);
+
+                Log.LogInfo(
+                    $"[{nameof(BetterSheathingAnimations)}]"
+                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} scaled to {mainHandWeapon.transform.localScale}");
+            }
+
+            if (offHandWeapon != null)
+            {
+                // Log.LogInfo(
+                //     $"[{nameof(BetterSheathingAnimations)}]"
+                //     + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                //     + $" Setting {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} default to {offHandWeapon.transform.localScale}");
+
+                // _offHandDefaultLocalScale = offHandWeapon.transform.localScale;
+                RescaleWeapon(offHandWeapon, Vector3.zero);
+
+                Log.LogInfo(
+                    $"[{nameof(BetterSheathingAnimations)}]"
+                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    + $" {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} scaled to {offHandWeapon.transform.localScale}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(EquipWeaponBase<HeroAnimatorSubstateMachine>), "OnUpdate")]
+    internal class EquipWeaponBaseOnUpdatePatch
+    {
+        private static void Postfix(object __instance)
+        {
+            if (__instance is not EquipWeaponBase<HeroAnimatorSubstateMachine> equipWeaponBase)
+            {
+                return;
+            }
+
+            CharacterHandBase mainHandWeapon = equipWeaponBase.ParentModel.ParentModel.MainHandWeapon;
+            CharacterHandBase offHandWeapon = equipWeaponBase.ParentModel.ParentModel.OffHandWeapon;
+
+            if (mainHandWeapon == null && offHandWeapon == null)
+            {
+                return;
+            }
+
+            float timeElapsedNormalized = equipWeaponBase.TimeElapsedNormalized;
+
+            Log.LogInfo(
+                $"[{nameof(BetterSheathingAnimations)}]"
+                + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
+                + $" {nameof(timeElapsedNormalized)}: {timeElapsedNormalized}");
+
+            if (Math.Abs(timeElapsedNormalized) >= _ShowWeaponTimePoint)
+            {
+                RescaleWeapon(mainHandWeapon, Vector3.one);
+
+                Log.LogInfo(
+                    $"[{nameof(BetterSheathingAnimations)}]"
+                    + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
+                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} scaled to {mainHandWeapon.transform.localScale}");
+
+                RescaleWeapon(offHandWeapon, Vector3.one);
+
+                Log.LogInfo(
+                    $"[{nameof(BetterSheathingAnimations)}]"
+                    + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
+                    + $" {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} scaled to {offHandWeapon.transform.localScale}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(HeroAnimatorState), "Exit")]
+    internal class HeroAnimatorStateExitPatch
+    {
+        private static void Prefix(object __instance)
+        {
+            if (__instance is not HeroAnimatorState heroAnimatorState)
+            {
+                return;
+            }
+
+            Log.LogInfo(
+                $"[{nameof(BetterSheathingAnimations)}]"
+                + $" [{nameof(HeroAnimatorStateExitPatch)}]"
+                + $" {nameof(heroAnimatorState.StateToEnter)}: {heroAnimatorState.StateToEnter}");
+
+            if (heroAnimatorState.StateToEnter != HeroStateType.EquipWeapon
+                && heroAnimatorState.StateToEnter != HeroStateType.EquipWeaponAlternate)
+            {
+                return;
+            }
+
+            CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
+            CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
+
+            RescaleWeapon(mainHandWeapon, Vector3.one);
+
+            Log.LogInfo(
+                $"[{nameof(BetterSheathingAnimations)}]"
+                + $" [{nameof(HeroAnimatorStateExitPatch)}]"
+                + $" {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} scaled to {mainHandWeapon.transform.localScale}");
+
+            RescaleWeapon(offHandWeapon, Vector3.one);
+
+            Log.LogInfo(
+                $"[{nameof(BetterSheathingAnimations)}]"
+                + $" [{nameof(HeroAnimatorStateExitPatch)}]"
+                + $" {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} scaled to {offHandWeapon.transform.localScale}");
+        }
+    }
+
+    #endregion
+
+    // Unequip works on its own in the current state
+
+    #region Unequip
+
     [HarmonyPatch(typeof(UnEquipWeaponBase<HeroAnimatorSubstateMachine>), "AfterEnter")]
     internal class UnEquipWeaponBaseAfterEnterPatch
     {
-        private static void Postfix(object __instance, float previousStateNormalizedTime)
+        private static void Postfix(object __instance)
         {
             if (__instance is not UnEquipWeaponBase<HeroAnimatorSubstateMachine> unEquipWeaponBase)
             {
@@ -48,30 +216,16 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
             }
 
             CharacterHandBase mainHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.MainHandWeapon;
-
-            if (mainHandWeapon != null)
-            {
-                _mainHandDefaultLocalScale = mainHandWeapon.transform.localScale;
-
-                int instanceId = mainHandWeapon.GetInstanceID();
-                Log.LogInfo($"[{nameof(BetterSheathingAnimations)}] {nameof(UnEquipWeaponBaseAfterEnterPatch)}"
-                    + $" on {nameof(mainHandWeapon)} of instance ID: {instanceId}");
-            }
-
             CharacterHandBase offHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.OffHandWeapon;
 
-            if (offHandWeapon != null)
-            {
-                _offHandDefaultLocalScale = offHandWeapon.transform.localScale;
-
-                int instanceId = offHandWeapon.GetInstanceID();
-                Log.LogInfo($"[{nameof(BetterSheathingAnimations)}] {nameof(UnEquipWeaponBaseAfterEnterPatch)}"
-                    + $" on {nameof(offHandWeapon)} of instance ID: {instanceId}");
-            }
-
-            // if (!_defaultScales.TryGetValue(characterHandBase, out var _))
+            // if (mainHandWeapon != null)
             // {
-            //     _defaultScales.Add(characterHandBase, characterHandBase.transform.localScale);
+            //     _mainHandDefaultLocalScale = mainHandWeapon.transform.localScale;
+            // }
+
+            // if (offHandWeapon != null)
+            // {
+            //     _offHandDefaultLocalScale = offHandWeapon.transform.localScale;
             // }
         }
     }
@@ -79,7 +233,7 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
     [HarmonyPatch(typeof(UnEquipWeaponBase<HeroAnimatorSubstateMachine>), "OnUpdate")]
     internal class UnEquipWeaponBaseOnUpdatePatch
     {
-        private static void Postfix(object __instance, float deltaTime)
+        private static void Postfix(object __instance)
         {
             if (__instance is not UnEquipWeaponBase<HeroAnimatorSubstateMachine> unEquipWeaponBase)
             {
@@ -96,159 +250,34 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
 
             float timeElapsedNormalized = unEquipWeaponBase.TimeElapsedNormalized;
 
-            Log.LogInfo($"[{nameof(BetterSheathingAnimations)}] {nameof(UnEquipWeaponBaseOnUpdatePatch)}"
-                    + $" TimeElapsedNormalized on CharacterHandBase of instance ID: {instanceId} is {timeElapsedNormalized}");
-
-            if (mainHandWeapon != null)
-            {
-                int instanceId = mainHandWeapon.GetInstanceID();
-                
-            }
-
-
-
-            if (Math.Abs(timeElapsedNormalized) < 0.5f)
+            if (Math.Abs(timeElapsedNormalized) < _HideWeaponTimePoint)
             {
                 return;
             }
 
-            if (characterHandBase.transform.localScale == Vector3.zero)
-            {
-                return;
-            }
-
-            Log.LogInfo($"[{nameof(BetterSheathingAnimations)}] {nameof(UnEquipWeaponBaseOnUpdatePatch)}"
-                + $"scale down CharacterHandBase of instance ID: {instanceId}");
-
-            characterHandBase.transform.localScale = Vector3.zero;
+            RescaleWeapon(mainHandWeapon, Vector3.zero);
+            RescaleWeapon(offHandWeapon, Vector3.zero);
         }
     }
 
     [HarmonyPatch(typeof(UnEquipWeaponBase<HeroAnimatorSubstateMachine>), "OnExit")]
     internal class UnEquipWeaponBaseOnExitPatch
     {
-        private static void Prefix(object __instance, bool restarted)
+        private static void Prefix(object __instance)
         {
             if (__instance is not UnEquipWeaponBase<HeroAnimatorSubstateMachine> unEquipWeaponBase)
             {
                 return;
             }
 
-            CharacterHandBase characterHandBase = unEquipWeaponBase.ParentModel.ParentModel.MainHandWeapon;
+            CharacterHandBase mainHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.MainHandWeapon;
+            CharacterHandBase offHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.OffHandWeapon;
 
-            if (characterHandBase == null)
-            {
-                return;
-            }
-
-            int instanceId = characterHandBase.GetInstanceID();
-            Log.LogInfo($"[{nameof(BetterSheathingAnimations)}] {nameof(UnEquipWeaponBaseOnExitPatch)}"
-                + $" on CharacterHandBase of instance ID: {instanceId}");
-
-            // if (!_defaultScales.TryGetValue(characterHandBase, out var defaultScale))
-            // {
-            //     return;
-            // }
-
-            characterHandBase.gameObject.transform.localScale = Vector3.one;
+            RescaleWeapon(mainHandWeapon, Vector3.one);
+            RescaleWeapon(offHandWeapon, Vector3.one);
         }
     }
 
-    // [HarmonyPatch(typeof(CharacterHandBase), nameof(CharacterHandBase.HideWeapon))]
-    // internal class HideWeaponPatch
-    // {
-    //     private static void Postfix(object __instance, Hero.HideWeaponData hideWeaponData)
-    //     {
-    //         if (__instance is not CharacterHandBase characterHandBase)
-    //         {
-    //             return;
-    //         }
+    #endregion
 
-    //         int instanceId = characterHandBase.GetInstanceID();
-    //         Log.LogInfo($"[BetterSheathingAnimations] CharacterHandBase instance ID: {instanceId}");
-
-    //         _handSheathingData.TryGetValue(instanceId, out var sheathingData);
-
-    //         if (hideWeaponData.instantHide || hideWeaponData.forceHide)
-    //         {
-    //             Log.LogInfo($"[BetterSheathingAnimations] {instanceId}: instant hide or force hide");
-    //             return;
-    //         }
-
-    //         if (characterHandBase.gameObject != null)
-    //         {
-    //             if (sheathingData != null)
-    //             {
-    //                 sheathingData.DefaultScale = characterHandBase.gameObject.transform.localScale;
-    //             }
-    //             else
-    //             {
-    //                 _handSheathingData.Add(
-    //                     instanceId,
-    //                     new SheathingData
-    //                     {
-    //                         DefaultScale = characterHandBase.gameObject.transform.localScale
-    //                     });
-    //                 Log.LogInfo($"[BetterSheathingAnimations] {instanceId}: new sheathing data");
-    //             }
-
-    //             // At this point unequipping hiding/aka rescale works, but breaks if there is several (uneven)
-    //             // quick equip/unequip inputs in a row. In such a case the character ends up equipping an invisible weapon.
-    //             // Subsequent unequip/equip fixes it.
-    //             Log.LogInfo($"[BetterSheathingAnimations] {instanceId}: rescaling");
-    //             RescaleAfterDelayAsync(characterHandBase.gameObject.transform, 1.05f, Vector3.zero, _handSheathingData[instanceId])
-    //                 .Forget();
-    //         }
-    //     }
-    // }
-
-    // [HarmonyPatch(typeof(CharacterHandBase), nameof(CharacterHandBase.ShowWeapon))]
-    // internal class ShowWeaponPatch
-    // {
-    //     private static void Prefix(object __instance)
-    //     {
-    //         if (__instance is not CharacterHandBase characterHandBase)
-    //         {
-    //             return;
-    //         }
-
-    //         int instanceId = characterHandBase.GetInstanceID();
-
-    //         // if (_handSheathingData.TryGetValue(instanceId, out var sheathingData))
-    //         // {
-    //         //     sheathingData.CancellationTokenSource?.Cancel();
-    //         // }
-
-    //         if (characterHandBase.gameObject != null)
-    //         {
-    //             characterHandBase.gameObject.transform.localScale = Vector3.one;
-
-    //             // Trying to set scale to 0, then resetting scale to 1 here (reverse of hiding weapon scaling)
-    //             // makes the weapon appear scaled to 0/hidden on loading the game.
-    //             // Maybe hook into another weapon, drop UniTask or see how async is handled elsewhere in the game?
-    //         }
-    //     }
-    // }
-
-    // private static async UniTaskVoid RescaleAfterDelayAsync(Transform target, float delay, Vector3 scaleTo, SheathingData sheathingData)
-    // {
-    //     await UniTask.WaitForSeconds(delay, cancellationToken: sheathingData.CancellationTokenSource.Token);
-
-    //     // Fallback
-    //     if (sheathingData.CancellationTokenSource.Token.IsCancellationRequested)
-    //     {
-    //         Log.LogInfo($"[BetterSheathingAnimations] cancellation requested for {target.gameObject.name}");
-    //         target.localScale = sheathingData.DefaultScale;
-    //         return;
-    //     }
-
-    //     target.localScale = scaleTo;
-    //     Log.LogInfo($"[BetterSheathingAnimations] rescale done for {target.gameObject.name}");
-    // }
-
-    // private class SheathingData
-    // {
-    //     public Vector3 DefaultScale { get; set; }
-    //     public CancellationTokenSource CancellationTokenSource { get; set; } = new();
-    // }
 }
