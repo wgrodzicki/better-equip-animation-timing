@@ -19,9 +19,6 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
     private const float _HideWeaponTimePoint = 0.5f;
     private const float _ShowWeaponTimePoint = 0.5f;
 
-    // private static Vector3 _mainHandDefaultLocalScale = Vector3.one;
-    // private static Vector3 _offHandDefaultLocalScale = Vector3.one;
-
     internal static ManualLogSource Log { get; private set; }
 
     private Harmony? _harmony;
@@ -40,19 +37,20 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
         _harmony?.UnpatchSelf();
     }
 
-    private static void RescaleWeapon(CharacterHandBase weapon, Vector3 scale)
+    private static bool RescaleWeapon(CharacterHandBase weapon, Vector3 scale)
     {
         if (weapon == null)
         {
-            return;
+            return false;
         }
 
         if (weapon.transform.localScale == scale)
         {
-            return;
+            return false;
         }
 
         weapon.transform.localScale = scale;
+        return true;
     }
 
     #region Equip
@@ -70,10 +68,10 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
             Log.LogInfo(
                 $"[{nameof(BetterSheathingAnimations)}]"
                 + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                + $" {nameof(heroAnimatorState.StateToEnter)}: {heroAnimatorState.StateToEnter}");
+                + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
 
-            if (heroAnimatorState.StateToEnter != HeroStateType.EquipWeapon
-                && heroAnimatorState.StateToEnter != HeroStateType.EquipWeaponAlternate)
+            if (heroAnimatorState.Type != HeroStateType.EquipWeapon
+                && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
             {
                 return;
             }
@@ -83,34 +81,24 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
 
             if (mainHandWeapon != null)
             {
-                // Log.LogInfo(
-                //     $"[{nameof(BetterSheathingAnimations)}]"
-                //     + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                //     + $" Setting {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} default to {mainHandWeapon.transform.localScale}");
-
-                // _mainHandDefaultLocalScale = mainHandWeapon.transform.localScale;
-                RescaleWeapon(mainHandWeapon, Vector3.zero);
+                bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
 
                 Log.LogInfo(
                     $"[{nameof(BetterSheathingAnimations)}]"
                     + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} scaled to {mainHandWeapon.transform.localScale}");
+                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
+                    + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
             }
 
             if (offHandWeapon != null)
             {
-                // Log.LogInfo(
-                //     $"[{nameof(BetterSheathingAnimations)}]"
-                //     + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                //     + $" Setting {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} default to {offHandWeapon.transform.localScale}");
-
-                // _offHandDefaultLocalScale = offHandWeapon.transform.localScale;
-                RescaleWeapon(offHandWeapon, Vector3.zero);
+                bool rescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
 
                 Log.LogInfo(
                     $"[{nameof(BetterSheathingAnimations)}]"
                     + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                    + $" {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} scaled to {offHandWeapon.transform.localScale}");
+                    + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
+                    + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
             }
         }
     }
@@ -133,6 +121,12 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
                 return;
             }
 
+            if (equipWeaponBase.Type != HeroStateType.EquipWeapon
+                && equipWeaponBase.Type != HeroStateType.EquipWeaponAlternate)
+            {
+                return;
+            }
+
             float timeElapsedNormalized = equipWeaponBase.TimeElapsedNormalized;
 
             Log.LogInfo(
@@ -142,19 +136,27 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
 
             if (Math.Abs(timeElapsedNormalized) >= _ShowWeaponTimePoint)
             {
-                RescaleWeapon(mainHandWeapon, Vector3.one);
+                bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.one);
 
-                Log.LogInfo(
-                    $"[{nameof(BetterSheathingAnimations)}]"
-                    + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
-                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} scaled to {mainHandWeapon.transform.localScale}");
+                if (mainHandWeapon != null)
+                {
+                    Log.LogInfo(
+                        $"[{nameof(BetterSheathingAnimations)}]"
+                        + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                        + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
+                        + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
+                }
 
-                RescaleWeapon(offHandWeapon, Vector3.one);
+                rescaled = RescaleWeapon(offHandWeapon, Vector3.one);
 
-                Log.LogInfo(
-                    $"[{nameof(BetterSheathingAnimations)}]"
-                    + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
-                    + $" {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} scaled to {offHandWeapon.transform.localScale}");
+                if (offHandWeapon != null)
+                {
+                    Log.LogInfo(
+                        $"[{nameof(BetterSheathingAnimations)}]"
+                        + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                        + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
+                        + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
+                }
             }
         }
     }
@@ -172,10 +174,10 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
             Log.LogInfo(
                 $"[{nameof(BetterSheathingAnimations)}]"
                 + $" [{nameof(HeroAnimatorStateExitPatch)}]"
-                + $" {nameof(heroAnimatorState.StateToEnter)}: {heroAnimatorState.StateToEnter}");
+                + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
 
-            if (heroAnimatorState.StateToEnter != HeroStateType.EquipWeapon
-                && heroAnimatorState.StateToEnter != HeroStateType.EquipWeaponAlternate)
+            if (heroAnimatorState.Type != HeroStateType.EquipWeapon
+                && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
             {
                 return;
             }
@@ -183,25 +185,31 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
             CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
             CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
 
-            RescaleWeapon(mainHandWeapon, Vector3.one);
+            bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.one);
 
-            Log.LogInfo(
-                $"[{nameof(BetterSheathingAnimations)}]"
-                + $" [{nameof(HeroAnimatorStateExitPatch)}]"
-                + $" {nameof(mainHandWeapon)} {mainHandWeapon.GetInstanceID()} scaled to {mainHandWeapon.transform.localScale}");
+            if (mainHandWeapon != null)
+            {
+                Log.LogInfo(
+                    $"[{nameof(BetterSheathingAnimations)}]"
+                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
+                    + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
+            }
 
-            RescaleWeapon(offHandWeapon, Vector3.one);
+            rescaled = RescaleWeapon(offHandWeapon, Vector3.one);
 
-            Log.LogInfo(
-                $"[{nameof(BetterSheathingAnimations)}]"
-                + $" [{nameof(HeroAnimatorStateExitPatch)}]"
-                + $" {nameof(offHandWeapon)} {offHandWeapon.GetInstanceID()} scaled to {offHandWeapon.transform.localScale}");
+            if (offHandWeapon != null)
+            {
+                Log.LogInfo(
+                    $"[{nameof(BetterSheathingAnimations)}]"
+                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
+                    + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
+            }
         }
     }
 
     #endregion
-
-    // Unequip works on its own in the current state
 
     #region Unequip
 
@@ -210,13 +218,13 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
     {
         private static void Postfix(object __instance)
         {
-            if (__instance is not UnEquipWeaponBase<HeroAnimatorSubstateMachine> unEquipWeaponBase)
-            {
-                return;
-            }
+            // if (__instance is not UnEquipWeaponBase<HeroAnimatorSubstateMachine> unEquipWeaponBase)
+            // {
+            //     return;
+            // }
 
-            CharacterHandBase mainHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.MainHandWeapon;
-            CharacterHandBase offHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.OffHandWeapon;
+            // CharacterHandBase mainHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.MainHandWeapon;
+            // CharacterHandBase offHandWeapon = unEquipWeaponBase.ParentModel.ParentModel.OffHandWeapon;
 
             // if (mainHandWeapon != null)
             // {
