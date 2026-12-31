@@ -6,8 +6,13 @@ using HarmonyLib;
 using UnityEngine;
 using BepInEx.Logging;
 using System;
+using Awaken.TG.Main.Fights.Factions.Markers;
+using Awaken.TG.Main.Animations.FSM.Heroes.Machines;
+using Awaken.TG.Main.Heroes;
+using Cysharp.Threading.Tasks;
+using Awaken.TG.Main.Fights.Utils;
 
-namespace Rosynant.BetterSheathingAnimations;
+namespace Rosynant.BetterEquipAnimationTiming;
 
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
 public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
@@ -16,8 +21,8 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
     public const string PluginName = "Better Equip Animation Timing";
     public const string PluginVersion = "1.0";
 
-    private const float _HideWeaponTimePoint = 0.5f;
-    private const float _ShowWeaponTimePoint = 0.5f;
+    private const float _HideWeaponTimePoint = 0.7f;
+    private const float _ShowWeaponTimePoint = 0.2f;
 
     internal static ManualLogSource Log { get; private set; }
 
@@ -26,7 +31,7 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
     private void Awake()
     {
         Log = Logger;
-        Log.LogInfo($"[{nameof(BetterSheathingAnimations)}] Mod loaded successfully.");
+        Log.LogInfo($"[{nameof(BetterEquipAnimationTiming)}] Mod loaded successfully.");
 
         _harmony = new Harmony(PluginGuid);
         _harmony.PatchAll(typeof(BetterEquipAnimationTiming).Assembly);
@@ -55,53 +60,112 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
 
     #region Equip
 
-    [HarmonyPatch(typeof(HeroAnimatorState), nameof(HeroAnimatorState.Enter))]
-    internal class HeroAnimatorStateEnterPatch
+    // Causes weapons to be drawn downscaled (not always)
+    [HarmonyPatch(typeof(CharacterHandBase), "OnAnimatorOverrideLoaded")]
+    internal class CharacterHandBaseOnAnimatorOverrideLoadedPatch
     {
         private static void Postfix(object __instance)
         {
-            if (__instance is not HeroAnimatorState heroAnimatorState)
+            if (__instance is not CharacterHandBase characterHandBase)
             {
                 return;
             }
 
-            Log.LogInfo(
-                $"[{nameof(BetterSheathingAnimations)}]"
-                + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
-
-            if (heroAnimatorState.Type != HeroStateType.EquipWeapon
-                && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
+            if (characterHandBase != null)
             {
-                return;
-            }
-
-            CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
-            CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
-
-            if (mainHandWeapon != null)
-            {
-                bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
+                bool rescaled = RescaleWeapon(characterHandBase, Vector3.zero);
 
                 Log.LogInfo(
-                    $"[{nameof(BetterSheathingAnimations)}]"
-                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
-                    + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
+                    $"[{nameof(BetterEquipAnimationTiming)}]"
+                    + $" [{nameof(CharacterHandBaseOnAnimatorOverrideLoadedPatch)}]"
+                    + $" {nameof(characterHandBase)} {characterHandBase.ID}"
+                    + $" scaled to {characterHandBase.transform.localScale}: {rescaled}");
+
+                RescaleFallbackAsync(characterHandBase).Forget();
             }
 
-            if (offHandWeapon != null)
+            async UniTaskVoid RescaleFallbackAsync(CharacterHandBase characterHandBase)
             {
-                bool rescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
+                if (characterHandBase == null)
+                {
+                    return;
+                }
 
-                Log.LogInfo(
-                    $"[{nameof(BetterSheathingAnimations)}]"
-                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                    + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
-                    + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
+                await AsyncUtil.DelayFrame(characterHandBase, 5);
+
+                if (characterHandBase == null)
+                {
+                    return;
+                }
+
+                bool isEquipping = Hero.Current.VHeroController.Target.Elements<HeroAnimatorSubstateMachine>()
+                    .Any(x => x.IsCurrentState(HeroStateType.EquipWeapon) || x.IsCurrentState(HeroStateType.EquipWeaponAlternate));
+
+                if (!isEquipping)
+                {
+                    bool rescaled = RescaleWeapon(characterHandBase, Vector3.one);
+
+                    Log.LogInfo(
+                        $"[{nameof(BetterEquipAnimationTiming)}]"
+                        + $" [{nameof(CharacterHandBaseOnAnimatorOverrideLoadedPatch)}]"
+                        + $" {nameof(characterHandBase)} {characterHandBase.ID}"
+                        + $" scaled to {characterHandBase.transform.localScale}: {rescaled} (after delay)"
+                        + $" {nameof(isEquipping)}: {isEquipping}");
+                }
             }
         }
     }
+
+    // This is a working solution, the only problem is that the weapon shows up for a frame, only then is properly downscaled
+    // and rescaled
+        
+    // [HarmonyPatch(typeof(HeroAnimatorState), nameof(HeroAnimatorState.Enter))]
+    // internal class HeroAnimatorStateEnterPatch
+    // {
+    //     private static void Postfix(object __instance)
+    //     {
+    //         if (__instance is not HeroAnimatorState heroAnimatorState)
+    //         {
+    //             return;
+    //         }
+
+    //         Log.LogInfo(
+    //             $"[{nameof(BetterEquipAnimationTiming)}]"
+    //             + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+    //             + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
+
+    //         if (heroAnimatorState.Type != HeroStateType.EquipWeapon
+    //             && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
+    //         {
+    //             return;
+    //         }
+
+    //         CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
+    //         CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
+
+    //         if (mainHandWeapon != null)
+    //         {
+    //             bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
+
+    //             Log.LogInfo(
+    //                 $"[{nameof(BetterEquipAnimationTiming)}]"
+    //                 + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+    //                 + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
+    //                 + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
+    //         }
+
+    //         if (offHandWeapon != null)
+    //         {
+    //             bool rescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
+
+    //             Log.LogInfo(
+    //                 $"[{nameof(BetterEquipAnimationTiming)}]"
+    //                 + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+    //                 + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
+    //                 + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
+    //         }
+    //     }
+    // }
 
     [HarmonyPatch(typeof(EquipWeaponBase<HeroAnimatorSubstateMachine>), "OnUpdate")]
     internal class EquipWeaponBaseOnUpdatePatch
@@ -129,33 +193,33 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
 
             float timeElapsedNormalized = equipWeaponBase.TimeElapsedNormalized;
 
-            Log.LogInfo(
-                $"[{nameof(BetterSheathingAnimations)}]"
-                + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
-                + $" {nameof(timeElapsedNormalized)}: {timeElapsedNormalized}");
+            // Log.LogInfo(
+            //     $"[{nameof(BetterEquipAnimationTiming)}]"
+            //     + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
+            //     + $" {nameof(timeElapsedNormalized)}: {timeElapsedNormalized}");
 
             if (Math.Abs(timeElapsedNormalized) >= _ShowWeaponTimePoint)
             {
                 bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.one);
 
-                if (mainHandWeapon != null)
+                if (mainHandWeapon != null && rescaled)
                 {
                     Log.LogInfo(
-                        $"[{nameof(BetterSheathingAnimations)}]"
-                        + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                        $"[{nameof(BetterEquipAnimationTiming)}]"
+                        + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
                         + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
-                        + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
+                        + $" scaled to {mainHandWeapon.transform.localScale}");
                 }
 
                 rescaled = RescaleWeapon(offHandWeapon, Vector3.one);
 
-                if (offHandWeapon != null)
+                if (offHandWeapon != null && rescaled)
                 {
                     Log.LogInfo(
-                        $"[{nameof(BetterSheathingAnimations)}]"
-                        + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                        $"[{nameof(BetterEquipAnimationTiming)}]"
+                        + $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
                         + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
-                        + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
+                        + $" scaled to {offHandWeapon.transform.localScale}");
                 }
             }
         }
@@ -171,16 +235,16 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
                 return;
             }
 
-            Log.LogInfo(
-                $"[{nameof(BetterSheathingAnimations)}]"
-                + $" [{nameof(HeroAnimatorStateExitPatch)}]"
-                + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
-
             if (heroAnimatorState.Type != HeroStateType.EquipWeapon
                 && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
             {
                 return;
             }
+
+            Log.LogInfo(
+                $"[{nameof(BetterEquipAnimationTiming)}]"
+                + $" [{nameof(HeroAnimatorStateExitPatch)}]"
+                + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
 
             CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
             CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
@@ -190,8 +254,8 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
             if (mainHandWeapon != null)
             {
                 Log.LogInfo(
-                    $"[{nameof(BetterSheathingAnimations)}]"
-                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    $"[{nameof(BetterEquipAnimationTiming)}]"
+                    + $" [{nameof(HeroAnimatorStateExitPatch)}]"
                     + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
                     + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
             }
@@ -201,8 +265,8 @@ public sealed class BetterEquipAnimationTiming : BaseUnityPlugin
             if (offHandWeapon != null)
             {
                 Log.LogInfo(
-                    $"[{nameof(BetterSheathingAnimations)}]"
-                    + $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    $"[{nameof(BetterEquipAnimationTiming)}]"
+                    + $" [{nameof(HeroAnimatorStateExitPatch)}]"
                     + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
                     + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
             }
