@@ -7,12 +7,14 @@ using UnityEngine;
 using System;
 using System.Reflection;
 using Awaken.TG.Assets;
+using Awaken.TG.Main.Animations.FSM.Heroes.Machines;
 
 namespace Rosynant.BetterEquipAnimationTiming;
 
 public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
 {
     private const float _HideWeaponTimePoint = 0.7f;
+    private const float _HideWeaponDualWieldTimePoint = 0.5f;
 
     [HarmonyPatch(typeof(UnEquipWeaponBase<HeroAnimatorSubstateMachine>), "OnUpdate")]
     internal class UnEquipWeaponBaseOnUpdatePatch
@@ -35,78 +37,65 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                 return;
             }
 
+            bool isDualWielding = heroAnimatorState.ParentModel is DualHandedFSM;
             float timeElapsedNormalized = heroAnimatorState.TimeElapsedNormalized;
 
-            if (Math.Abs(timeElapsedNormalized) < _HideWeaponTimePoint)
+            if (Math.Abs(timeElapsedNormalized) >= _HideWeaponDualWieldTimePoint)
+            {
+                if (isDualWielding)
+                {
+                    RescaleUnequippedWeapon(offHandWeapon, _arrowInMainHandField, _arrowInCtrlField);
+                }
+            }
+
+            if (Math.Abs(timeElapsedNormalized) >= _HideWeaponTimePoint)
+            {
+                RescaleUnequippedWeapon(mainHandWeapon, _arrowInMainHandField, _arrowInCtrlField);
+
+                if (!isDualWielding)
+                {
+                    RescaleUnequippedWeapon(offHandWeapon, _arrowInMainHandField, _arrowInCtrlField);
+                }
+            }
+        }
+
+        private static void RescaleUnequippedWeapon(CharacterHandBase weapon, FieldInfo arrowInMainField, FieldInfo arrowInCtrlField)
+        {
+            if (weapon == null)
             {
                 return;
             }
 
-            if (mainHandWeapon != null)
+            Vector3 initialScale = weapon.transform.localScale;
+            bool wasRescaled = RescaleWeapon(weapon, Vector3.zero);
+
+            if (!wasRescaled)
             {
-                Vector3 initialScale = mainHandWeapon.transform.localScale;
-                bool wasRescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
-
-                if (wasRescaled)
-                {
-                    Log.LogDebug(
-                        $"[{nameof(UnEquipWeaponBaseOnUpdatePatch)}]"
-                        + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
-                        + $" scaled to {mainHandWeapon.transform.localScale} from {initialScale}");
-
-                    if (mainHandWeapon is CharacterBow characterBowMain)
-                    {
-                        Log.LogDebug(
-                            $"[{nameof(UnEquipWeaponBaseOnUpdatePatch)}]"
-                            + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
-                            + $" is a {nameof(CharacterBow)}, deactivating arrows...");
-
-                        if (_arrowInMainHandField.GetValue(characterBowMain) is IPooledInstance pooledInstanceMain
-                            && pooledInstanceMain.Instance != null)
-                        {
-                            pooledInstanceMain.Instance.SetActive(false);
-                        }
-
-                        if (_arrowInCtrlField.GetValue(characterBowMain) is IPooledInstance pooledInstanceCtrl
-                            && pooledInstanceCtrl.Instance != null)
-                        {
-                            pooledInstanceCtrl.Instance.SetActive(false);
-                        }
-                    }
-                }
+                return;
             }
 
-            if (offHandWeapon != null)
+            Log.LogDebug(
+                $"[{nameof(UnEquipWeaponBaseOnUpdatePatch)}]"
+                + $" {nameof(weapon)} {weapon.ID}"
+                + $" scaled to {weapon.transform.localScale} from {initialScale}");
+
+            if (weapon is CharacterBow characterBowMain)
             {
-                Vector3 initialScale = offHandWeapon.transform.localScale;
-                bool wasRescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
+                Log.LogDebug(
+                    $"[{nameof(UnEquipWeaponBaseOnUpdatePatch)}]"
+                    + $" {nameof(weapon)} {weapon.ID}"
+                    + $" is a {nameof(CharacterBow)}, deactivating arrows...");
 
-                if (wasRescaled)
+                if (arrowInMainField.GetValue(characterBowMain) is IPooledInstance pooledInstanceMain
+                    && pooledInstanceMain.Instance != null)
                 {
-                    Log.LogDebug(
-                        $"[{nameof(UnEquipWeaponBaseOnUpdatePatch)}]"
-                        + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
-                        + $" scaled to {offHandWeapon.transform.localScale} from {initialScale}");
+                    pooledInstanceMain.Instance.SetActive(false);
+                }
 
-                    if (offHandWeapon is CharacterBow characterBowOff)
-                    {
-                        Log.LogDebug(
-                            $"[{nameof(UnEquipWeaponBaseOnUpdatePatch)}]"
-                            + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
-                            + $" is a {nameof(CharacterBow)}, deactivating arrows...");
-
-                        if (_arrowInMainHandField.GetValue(characterBowOff) is IPooledInstance pooledInstanceMain
-                            && pooledInstanceMain.Instance != null)
-                        {
-                            pooledInstanceMain.Instance.SetActive(false);
-                        }
-
-                        if (_arrowInCtrlField.GetValue(characterBowOff) is IPooledInstance pooledInstanceCtrl
-                            && pooledInstanceCtrl.Instance != null)
-                        {
-                            pooledInstanceCtrl.Instance.SetActive(false);
-                        }
-                    }
+                if (arrowInCtrlField.GetValue(characterBowMain) is IPooledInstance pooledInstanceCtrl
+                    && pooledInstanceCtrl.Instance != null)
+                {
+                    pooledInstanceCtrl.Instance.SetActive(false);
                 }
             }
         }
