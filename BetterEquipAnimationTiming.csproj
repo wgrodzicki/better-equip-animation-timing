@@ -23,6 +23,10 @@
             <HintPath>$(ManagedDir)\Awaken.Kandra.dll</HintPath>
             <Private>false</Private>
         </Reference>
+        <Reference Include="Awaken.ECS">
+            <HintPath>$(ManagedDir)\Awaken.ECS.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
         <Reference Include="UnityEngine">
             <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
             <Private>false</Private>
