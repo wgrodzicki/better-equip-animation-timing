@@ -16,6 +16,9 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
 {
     private const float _ShowWeaponTimePoint = 0.2f;
 
+    // It is necessary to down-scale the weapon before the flow reaches animation,
+    // since its gameObject gets activated earlier. Hooking into the beginning of the animation
+    // would leave a short visibility period with the weapon in hand, making it look glitchy.
     [HarmonyPatch(typeof(CharacterHandBase), "AttachToHero")]
     internal class CharacterHandBaseAttachToHeroPatch
     {
@@ -55,6 +58,8 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                 RescaleFallbackAsync(characterHandBase, hero).Forget();
             }
 
+            // A fallback for cases when there is no follow-up animation (e.g. after a save is loaded).
+            // Without it the weapon would remain down-scaled, with nothing to scale it back.
             async UniTaskVoid RescaleFallbackAsync(CharacterHandBase characterHandBase, Hero hero)
             {
                 if (characterHandBase == null || hero == null)
@@ -62,6 +67,7 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                     return;
                 }
 
+                // Wait a few frames and if there is no equipping sequence, restore the default weapon scale.
                 await AsyncUtil.DelayFrame(characterHandBase, 5);
 
                 if (characterHandBase == null || hero == null)
@@ -90,6 +96,10 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
         }
     }
 
+    // The LOD component could get initialized after the weapon was down-scaled,
+    // using the zero scale for rendering, resulting in an invisible weapon.
+    // Prevent it by temporarily scaling the weapon back before spawning the entity,
+    // then scale it again to zero to keep the weapon hidden.
     [HarmonyPatch(typeof(DrakeLodGroup), nameof(DrakeLodGroup.Spawn))]
     internal class DrakeLodGroupSpawnPatch
     {
@@ -153,6 +163,8 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
         }
     }
 
+    // Still keep the down-scale logic hook at the beginning of the animation
+    // for cases where there was no preceding AttachToHero call. 
     [HarmonyPatch(typeof(HeroAnimatorState), nameof(HeroAnimatorState.Enter))]
     internal class HeroAnimatorStateEnterPatch
     {

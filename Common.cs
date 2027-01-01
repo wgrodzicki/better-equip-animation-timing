@@ -49,6 +49,7 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
             CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
             CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
 
+            // Make sure weapons are always properly scaled back when exiting the animations.
             if (mainHandWeapon != null)
             {
                 Vector3 initialScale = mainHandWeapon.transform.localScale;

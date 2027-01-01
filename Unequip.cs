@@ -14,7 +14,7 @@ namespace Rosynant.BetterEquipAnimationTiming;
 public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
 {
     private const float _HideWeaponTimePoint = 0.7f;
-    private const float _HideWeaponDualWieldTimePoint = 0.5f;
+    private const float _HideOffhandWeaponDualWieldTimePoint = 0.5f;
 
     [HarmonyPatch(typeof(UnEquipWeaponBase<HeroAnimatorSubstateMachine>), "OnUpdate")]
     internal class UnEquipWeaponBaseOnUpdatePatch
@@ -40,7 +40,9 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
             bool isDualWielding = heroAnimatorState.ParentModel is DualHandedFSM;
             float timeElapsedNormalized = heroAnimatorState.TimeElapsedNormalized;
 
-            if (Math.Abs(timeElapsedNormalized) >= _HideWeaponDualWieldTimePoint)
+            // Keep a separate timepoint for the offhand when dual wielding,
+            // since it goes to a different slot than the main weapon.
+            if (Math.Abs(timeElapsedNormalized) >= _HideOffhandWeaponDualWieldTimePoint)
             {
                 if (isDualWielding)
                 {
@@ -79,6 +81,8 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                 + $" {nameof(weapon)} {weapon.ID}"
                 + $" scaled to {weapon.transform.localScale} from {initialScale}");
 
+            // Scaling the bow is not enough, it is necessary to deactivate
+            // the arrows to hide them and thier vfxes.
             if (weapon is CharacterBow characterBowMain)
             {
                 Log.LogDebug(
