@@ -1,7 +1,5 @@
-using Awaken.TG.Main.Heroes.Combat;
 using BepInEx;
 using HarmonyLib;
-using UnityEngine;
 using BepInEx.Logging;
 
 namespace Rosynant.BetterEquipAnimationTiming;
@@ -20,7 +18,7 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
     private void Awake()
     {
         Log = Logger;
-        Log.LogInfo($"[{nameof(BetterEquipAnimationTiming)}] Mod loaded successfully.");
+        Log.LogInfo("Mod loaded successfully.");
 
         _harmony = new Harmony(PluginGuid);
         _harmony.PatchAll(typeof(BetterEquipAnimationTiming).Assembly);
@@ -29,29 +27,5 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
     private void OnDestroy()
     {
         _harmony?.UnpatchSelf();
-    }
-
-    private static bool RescaleWeapon(CharacterHandBase weapon, Vector3 scale)
-    {
-        if (weapon == null)
-        {
-            Log.LogInfo(
-                $"[{nameof(RescaleWeapon)}]"
-                + $" trying to rescale null weapon, returning...");
-
-            return false;
-        }
-
-        if (weapon.transform.localScale == scale)
-        {
-            Log.LogInfo(
-                $"[{nameof(RescaleWeapon)}]"
-                + $" trying to rescale {weapon.ID}, but it's already {scale}, returning...");
-
-            return false;
-        }
-
-        weapon.transform.localScale = scale;
-        return true;
     }
 }

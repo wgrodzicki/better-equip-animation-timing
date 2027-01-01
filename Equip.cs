@@ -23,15 +23,15 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
         {
             if (__instance is not CharacterHandBase characterHandBase)
             {
-                Log.LogInfo(
-                    $" [{nameof(CharacterHandBaseAttachToHeroPatch)}]"
+                Log.LogDebug(
+                    $"[{nameof(CharacterHandBaseAttachToHeroPatch)}]"
                     + $" {nameof(__instance)} is {__instance.GetType()}");
 
                 return;
             }
 
-            Log.LogInfo(
-                $" [{nameof(CharacterHandBaseAttachToHeroPatch)}]"
+            Log.LogDebug(
+                $"[{nameof(CharacterHandBaseAttachToHeroPatch)}]"
                 + $" {nameof(hero.CanUseEquippedWeapons)}: {hero.CanUseEquippedWeapons}");
 
             if (!hero.CanUseEquippedWeapons)
@@ -42,12 +42,12 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
             if (characterHandBase != null)
             {
                 Vector3 initialScale = characterHandBase.transform.localScale;
-                bool rescaled = RescaleWeapon(characterHandBase, Vector3.zero);
+                bool wasRescaled = RescaleWeapon(characterHandBase, Vector3.zero);
 
-                if (rescaled)
+                if (wasRescaled)
                 {
-                    Log.LogInfo(
-                        $" [{nameof(CharacterHandBaseAttachToHeroPatch)}]"
+                    Log.LogDebug(
+                        $"[{nameof(CharacterHandBaseAttachToHeroPatch)}]"
                         + $" {nameof(characterHandBase)} {characterHandBase.ID}"
                         + $" scaled to {characterHandBase.transform.localScale} from {initialScale}");
                 }
@@ -75,12 +75,12 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                 if (!isEquipping)
                 {
                     Vector3 initialScale = characterHandBase.transform.localScale;
-                    bool rescaled = RescaleWeapon(characterHandBase, Vector3.one);
+                    bool wasRescaled = RescaleWeapon(characterHandBase, Vector3.one);
 
-                    if (rescaled)
+                    if (wasRescaled)
                     {
-                        Log.LogInfo(
-                            $" [{nameof(CharacterHandBaseAttachToHeroPatch)}]"
+                        Log.LogDebug(
+                            $"[{nameof(CharacterHandBaseAttachToHeroPatch)}]"
                             + $" {nameof(characterHandBase)} {characterHandBase.ID}"
                             + $" scaled to {characterHandBase.transform.localScale} from {initialScale} (after delay)"
                             + $" {nameof(isEquipping)}: {isEquipping}");
@@ -115,12 +115,15 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
             }
 
             Vector3 initialScale = weapon.transform.localScale;
-            bool rescaled = RescaleWeapon(weapon, Vector3.one);
+            bool wasRescaled = RescaleWeapon(weapon, Vector3.one);
 
-            Log.LogInfo(
-                $" [{nameof(DrakeLodGroupSpawnPatch)}]"
-                + $" {nameof(weapon)} {weapon.ID}"
-                + $" scaled to {weapon.transform.localScale} from {initialScale}");
+            if (wasRescaled)
+            {
+                Log.LogDebug(
+                    $"[{nameof(DrakeLodGroupSpawnPatch)}]"
+                    + $" {nameof(weapon)} {weapon.ID}"
+                    + $" scaled to {weapon.transform.localScale} from {initialScale}");
+            }
 
             __state = weapon;
         }
@@ -134,20 +137,19 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
 
             if (__state == null)
             {
-                Log.LogInfo(
-                    $" [{nameof(DrakeLodGroupSpawnPatch)}]"
-                    + $" {nameof(__state)} was null in the postfix");
-
                 return;
             }
 
             Vector3 initialScale = __state.transform.localScale;
-            bool rescaled = RescaleWeapon(__state, Vector3.zero);
+            bool wasRescaled = RescaleWeapon(__state, Vector3.zero);
 
-            Log.LogInfo(
-                $" [{nameof(DrakeLodGroupSpawnPatch)}]"
-                + $" {nameof(__state)} {__state.ID}"
-                + $" scaled to {__state.transform.localScale} from {initialScale}");
+            if (wasRescaled)
+            {
+                Log.LogDebug(
+                    $"[{nameof(DrakeLodGroupSpawnPatch)}]"
+                    + $" {nameof(__state)} {__state.ID}"
+                    + $" scaled to {__state.transform.localScale} from {initialScale}");
+            }
         }
     }
 
@@ -161,8 +163,8 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                 return;
             }
 
-            Log.LogInfo(
-                $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+            Log.LogDebug(
+                $"[{nameof(HeroAnimatorStateEnterPatch)}]"
                 + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
 
             if (heroAnimatorState.Type != HeroStateType.EquipWeapon
@@ -177,23 +179,29 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
             if (mainHandWeapon != null)
             {
                 Vector3 initialScale = mainHandWeapon.transform.localScale;
-                bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
+                bool wasRescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
 
-                Log.LogInfo(
-                    $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
-                    + $" scaled to {mainHandWeapon.transform.localScale} from {initialScale}");
+                if (wasRescaled)
+                {
+                    Log.LogDebug(
+                        $"[{nameof(HeroAnimatorStateEnterPatch)}]"
+                        + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
+                        + $" scaled to {mainHandWeapon.transform.localScale} from {initialScale}");
+                }
             }
 
             if (offHandWeapon != null)
             {
                 Vector3 initialScale = offHandWeapon.transform.localScale;
-                bool rescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
+                bool wasRescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
 
-                Log.LogInfo(
-                    $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-                    + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
-                    + $" scaled to {offHandWeapon.transform.localScale} from {initialScale}");
+                if (wasRescaled)
+                {
+                    Log.LogDebug(
+                        $"[{nameof(HeroAnimatorStateEnterPatch)}]"
+                        + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
+                        + $" scaled to {offHandWeapon.transform.localScale} from {initialScale}");
+                }
             }
         }
     }
@@ -229,12 +237,12 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                 if (mainHandWeapon != null)
                 {
                     Vector3 initialScale = mainHandWeapon.transform.localScale;
-                    bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.one);
+                    bool wasRescaled = RescaleWeapon(mainHandWeapon, Vector3.one);
 
-                    if (rescaled)
+                    if (wasRescaled)
                     {
-                        Log.LogInfo(
-                            $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
+                        Log.LogDebug(
+                            $"[{nameof(EquipWeaponBaseOnUpdatePatch)}]"
                             + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
                             + $" scaled to {mainHandWeapon.transform.localScale} from {initialScale}");
                     }
@@ -243,68 +251,15 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
                 if (offHandWeapon != null)
                 {
                     Vector3 initialScale = offHandWeapon.transform.localScale;
-                    bool rescaled = RescaleWeapon(offHandWeapon, Vector3.one);
+                    bool wasRescaled = RescaleWeapon(offHandWeapon, Vector3.one);
 
-                    if (rescaled)
+                    if (wasRescaled)
                     {
-                        Log.LogInfo(
-                            $" [{nameof(EquipWeaponBaseOnUpdatePatch)}]"
+                        Log.LogDebug(
+                            $"[{nameof(EquipWeaponBaseOnUpdatePatch)}]"
                             + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
                             + $" scaled to {offHandWeapon.transform.localScale} from {initialScale}");
                     }
-                }
-            }
-        }
-    }
-
-    [HarmonyPatch(typeof(HeroAnimatorState), "Exit")]
-    internal class HeroAnimatorStateExitPatch
-    {
-        private static void Prefix(object __instance)
-        {
-            if (__instance is not HeroAnimatorState heroAnimatorState)
-            {
-                return;
-            }
-
-            if (heroAnimatorState.Type != HeroStateType.EquipWeapon
-                && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
-            {
-                return;
-            }
-
-            Log.LogInfo(
-                $" [{nameof(HeroAnimatorStateExitPatch)}]"
-                + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
-
-            CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
-            CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
-
-            if (mainHandWeapon != null)
-            {
-                Vector3 initialScale = mainHandWeapon.transform.localScale;
-                bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.one);
-
-                if (rescaled)
-                {
-                    Log.LogInfo(
-                        $" [{nameof(HeroAnimatorStateExitPatch)}]"
-                        + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
-                        + $" scaled to {mainHandWeapon.transform.localScale} from {initialScale}");
-                }
-            }
-
-            if (offHandWeapon != null)
-            {
-                Vector3 initialScale = offHandWeapon.transform.localScale;
-                bool rescaled = RescaleWeapon(offHandWeapon, Vector3.one);
-
-                if (rescaled)
-                {
-                    Log.LogInfo(
-                        $" [{nameof(HeroAnimatorStateExitPatch)}]"
-                        + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
-                        + $" scaled to {offHandWeapon.transform.localScale} from {initialScale}");
                 }
             }
         }
