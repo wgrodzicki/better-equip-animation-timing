@@ -8,6 +8,7 @@ using System;
 using Awaken.TG.Main.Heroes;
 using Cysharp.Threading.Tasks;
 using Awaken.TG.Main.Fights.Utils;
+using Awaken.ECS.DrakeRenderer.Authoring;
 
 namespace Rosynant.BetterEquipAnimationTiming;
 
@@ -15,7 +16,6 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
 {
     private const float _ShowWeaponTimePoint = 0.2f;
 
-    // Causes weapons to be drawn downscaled
     [HarmonyPatch(typeof(CharacterHandBase), "AttachToHero")]
     internal class CharacterHandBaseAttachToHeroPatch
     {
@@ -90,79 +90,139 @@ public sealed partial class BetterEquipAnimationTiming : BaseUnityPlugin
         }
     }
 
-    // This is a working solution, the only problem is that the weapon shows up for a frame, only then is properly downscaled
-    // and rescaled
+    [HarmonyPatch(typeof(DrakeLodGroup), nameof(DrakeLodGroup.Spawn))]
+    internal class DrakeLodGroupSpawnPatch
+    {
+        private static void Prefix(object __instance, out CharacterHandBase? __state)
+        {
+            __state = null;
 
-    // [HarmonyPatch(typeof(HeroAnimatorState), nameof(HeroAnimatorState.Enter))]
-    // internal class HeroAnimatorStateEnterPatch
-    // {
-    //     private static void Postfix(object __instance)
-    //     {
-    //         if (__instance is not HeroAnimatorState heroAnimatorState)
-    //         {
-    //             return;
-    //         }
+            if (__instance is not DrakeLodGroup drakeLodGroup)
+            {
+                return;
+            }
 
-    //         Log.LogInfo(
-    //             $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-    //             + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
+            CharacterHandBase weapon = drakeLodGroup.GetComponentInParent<CharacterHandBase>(true);
 
-    //         if (heroAnimatorState.Type != HeroStateType.EquipWeapon
-    //             && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
-    //         {
-    //             return;
-    //         }
+            if (weapon == null)
+            {
+                return;
+            }
 
-    //         CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
-    //         CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
+            if (weapon.transform.localScale != Vector3.zero)
+            {
+                return;
+            }
 
-    //         if (mainHandWeapon != null)
-    //         {
-    //             bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
+            Vector3 initialScale = weapon.transform.localScale;
+            bool rescaled = RescaleWeapon(weapon, Vector3.one);
 
-    //             Log.LogInfo(
-    //                 $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-    //                 + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
-    //                 + $" scaled to {mainHandWeapon.transform.localScale}: {rescaled}");
-    //         }
+            Log.LogInfo(
+                $" [{nameof(DrakeLodGroupSpawnPatch)}]"
+                + $" {nameof(weapon)} {weapon.ID}"
+                + $" scaled to {weapon.transform.localScale} from {initialScale}");
 
-    //         if (offHandWeapon != null)
-    //         {
-    //             bool rescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
+            __state = weapon;
+        }
 
-    //             Log.LogInfo(
-    //                 $" [{nameof(HeroAnimatorStateEnterPatch)}]"
-    //                 + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
-    //                 + $" scaled to {offHandWeapon.transform.localScale}: {rescaled}");
-    //         }
-    //     }
-    // }
+        private static void Postfix(object __instance, CharacterHandBase? __state)
+        {
+            if (__instance is not DrakeLodGroup drakeLodGroup)
+            {
+                return;
+            }
+
+            if (__state == null)
+            {
+                Log.LogInfo(
+                    $" [{nameof(DrakeLodGroupSpawnPatch)}]"
+                    + $" {nameof(__state)} was null in the postfix");
+
+                return;
+            }
+
+            Vector3 initialScale = __state.transform.localScale;
+            bool rescaled = RescaleWeapon(__state, Vector3.zero);
+
+            Log.LogInfo(
+                $" [{nameof(DrakeLodGroupSpawnPatch)}]"
+                + $" {nameof(__state)} {__state.ID}"
+                + $" scaled to {__state.transform.localScale} from {initialScale}");
+        }
+    }
+
+    [HarmonyPatch(typeof(HeroAnimatorState), nameof(HeroAnimatorState.Enter))]
+    internal class HeroAnimatorStateEnterPatch
+    {
+        private static void Postfix(object __instance)
+        {
+            if (__instance is not HeroAnimatorState heroAnimatorState)
+            {
+                return;
+            }
+
+            Log.LogInfo(
+                $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                + $" {nameof(heroAnimatorState.Type)}: {heroAnimatorState.Type}");
+
+            if (heroAnimatorState.Type != HeroStateType.EquipWeapon
+                && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
+            {
+                return;
+            }
+
+            CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
+            CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
+
+            if (mainHandWeapon != null)
+            {
+                Vector3 initialScale = mainHandWeapon.transform.localScale;
+                bool rescaled = RescaleWeapon(mainHandWeapon, Vector3.zero);
+
+                Log.LogInfo(
+                    $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    + $" {nameof(mainHandWeapon)} {mainHandWeapon.ID}"
+                    + $" scaled to {mainHandWeapon.transform.localScale} from {initialScale}");
+            }
+
+            if (offHandWeapon != null)
+            {
+                Vector3 initialScale = offHandWeapon.transform.localScale;
+                bool rescaled = RescaleWeapon(offHandWeapon, Vector3.zero);
+
+                Log.LogInfo(
+                    $" [{nameof(HeroAnimatorStateEnterPatch)}]"
+                    + $" {nameof(offHandWeapon)} {offHandWeapon.ID}"
+                    + $" scaled to {offHandWeapon.transform.localScale} from {initialScale}");
+            }
+        }
+    }
 
     [HarmonyPatch(typeof(EquipWeaponBase<HeroAnimatorSubstateMachine>), "OnUpdate")]
     internal class EquipWeaponBaseOnUpdatePatch
     {
         private static void Postfix(object __instance)
         {
-            if (__instance is not EquipWeaponBase<HeroAnimatorSubstateMachine> equipWeaponBase)
+            if (__instance is not HeroAnimatorState heroAnimatorState)
             {
                 return;
             }
 
-            CharacterHandBase mainHandWeapon = equipWeaponBase.ParentModel.ParentModel.MainHandWeapon;
-            CharacterHandBase offHandWeapon = equipWeaponBase.ParentModel.ParentModel.OffHandWeapon;
+            CharacterHandBase mainHandWeapon = heroAnimatorState.ParentModel.ParentModel.MainHandWeapon;
+            CharacterHandBase offHandWeapon = heroAnimatorState.ParentModel.ParentModel.OffHandWeapon;
 
             if (mainHandWeapon == null && offHandWeapon == null)
             {
                 return;
             }
 
-            if (equipWeaponBase.Type != HeroStateType.EquipWeapon
-                && equipWeaponBase.Type != HeroStateType.EquipWeaponAlternate)
+            if (heroAnimatorState.Type != HeroStateType.EquipWeapon
+                && heroAnimatorState.Type != HeroStateType.EquipWeaponAlternate)
             {
                 return;
             }
 
-            float timeElapsedNormalized = equipWeaponBase.TimeElapsedNormalized;
+            float timeElapsedNormalized = heroAnimatorState.TimeElapsedNormalized;
 
             if (Math.Abs(timeElapsedNormalized) >= _ShowWeaponTimePoint)
             {
